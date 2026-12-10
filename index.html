@@ -148,4 +148,78 @@ html{scroll-behavior:smooth}body{margin:0;min-height:100vh;color:var(--cream);fo
       her: CONFIG.her, him: CONFIG.him, appTitle: CONFIG.appTitle,
       timestamp: new Date().toISOString(), loveScore: state.loveScore,
       thankYouAccepted: state.accepted,
-      quizAnswers: quiz.map((item, i) => ({ question: item.q, answer: state.quiz
+      quizAnswers: quiz.map((item, i) => ({ question: item.q, answer: state.quizAnswers[i] === undefined ? 'Belum dijawab' : item.a[state.quizAnswers[i]] })),
+      question: 'Hal apa yang kamu nggak suka dari aku?',
+      answer: $('answer').value.trim(), freeReflection: $('reflection').value.trim()
+    };
+  }
+  async function saveStory() {
+    const answer = $('answer').value.trim();
+    if (!answer) { $('saveStatus').textContent = 'Isi jawabanmu dulu ya. Boleh singkat, yang penting jujur. 🤍'; $('answer').focus(); return; }
+    if (state.saving) return;
+    state.saving = true; const button = $('finishBtn'); button.disabled = true; button.textContent = 'Mengirim cerita…';
+    $('saveStatus').textContent = 'Sedang mengirim permintaan penyimpanan ke Google Docs…';
+    try {
+      await fetch(CONFIG.appsScriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(makePayload()) });
+      $('saveStatus').textContent = 'Permintaan sudah dikirim. Buka Google Docs untuk memastikan jawaban benar-benar masuk. 🌙';
+      $('finalStatus').textContent = 'Terima kasih sudah berbagi cerita dengan jujur. Semoga perjalanan kecil ini membuatmu tersenyum. 🤍';
+      celebrate();
+      window.setTimeout(() => showSlide(5), 900);
+    } catch (error) {
+      $('saveStatus').textContent = 'Koneksi sedang bermasalah. Periksa internet lalu coba simpan lagi, ya.';
+      button.disabled = false; button.textContent = 'Coba simpan lagi ✨';
+    } finally {
+      state.saving = false;
+    }
+  }
+  function restart() {
+    state.slide = 0; state.stars = 0; state.quizIndex = 0; state.quizAnswers = []; state.loveScore = 85; state.accepted = false; state.saving = false;
+    document.querySelectorAll('.star').forEach((star, i) => { star.classList.remove('found'); star.disabled = false; star.textContent = i % 2 === 0 ? '✦' : '✧'; });
+    $('gameStatus').textContent = 'Bintang ditemukan: 0 / 3';
+    document.querySelector('[data-action="game-next"]').disabled = true;
+    $('loveRange').value = '85'; $('loveValue').textContent = '85%'; $('affirmationStatus').textContent = '';
+    $('answer').value = ''; $('reflection').value = ''; $('saveStatus').textContent = '';
+    $('finishBtn').disabled = false; $('finishBtn').textContent = 'Simpan cerita perjalanan kita ✨';
+    $('finalStatus').textContent = 'Terima kasih sudah meluangkan waktu untuk menjalani perjalanan kecil ini. 🤍';
+    renderQuiz(); showSlide(0);
+  }
+
+  // Tombol pembuka dipasangi listener langsung agar perpindahan dari slide 1
+  // tetap bekerja dengan andal di browser mobile maupun GitHub Pages.
+  const startButton = document.querySelector('[data-action="start"]');
+  if (startButton) {
+    startButton.addEventListener('click', () => showSlide(1));
+  }
+
+  document.addEventListener('click', event => {
+    const actionButton = event.target.closest('[data-action]');
+    if (actionButton) {
+      const action = actionButton.dataset.action;
+      if (action === 'start') return;
+      else if (action === 'game-next' && state.stars >= 3) { state.quizIndex = 0; renderQuiz(); showSlide(2); }
+      else if (action === 'quiz-next') nextQuiz();
+      else if (action === 'accept') { state.accepted = true; $('affirmationStatus').textContent = 'Semoga kamu selalu ingat kalau kamu berharga dan disayangi. 🤍'; celebrate(); }
+      else if (action === 'to-honest') showSlide(4);
+      else if (action === 'save') saveStory();
+      else if (action === 'restart') restart();
+      return;
+    }
+    const star = event.target.closest('.star');
+    if (star) { findStar(star); return; }
+    const choice = event.target.closest('.choice');
+    if (choice) {
+      const selected = Number(choice.dataset.answerIndex);
+      state.quizAnswers[state.quizIndex] = selected;
+      renderQuiz();
+    }
+  });
+  $('loveRange').addEventListener('input', event => {
+    state.loveScore = Number(event.target.value);
+    $('loveValue').textContent = `${state.loveScore}%`;
+  });
+  renderQuiz();
+  showSlide(0);
+})();
+</script>
+</body>
+</html>
